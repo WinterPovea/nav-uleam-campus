@@ -27,9 +27,10 @@ class DistancesToTest {
 
     @Test fun igualQueAStarEvitandoEscaleras() = comparar(avoidStairs = true)
 
-    @Test fun hidratacionMasCercanaEsLaDeMenorRuta() {
-        val puntos = RealCampusData.lugares().filter { it.categoria == "HIDRATACION" }.map { it.idNodo }.toSet()
-        assertTrue(puntos.size >= 10)
+    @Test fun masCercanoDeUnConjuntoEsElDeMenorRuta() {
+        // findNearestOf (usado antes para hidratación; queda para futuras categorías): se prueba con las cafeterías
+        val puntos = RealCampusData.lugares().filter { it.categoria == "COMIDA" }.map { it.idNodo }.toSet()
+        assertTrue(puntos.size >= 5)
         for (o in listOf(100, 101, 102, 103, 216, 314, 205)) {
             val r = astar.findNearestOf(o, puntos) as RouteResult.Success
             val mejor = puntos.mapNotNull { (astar.findRoute(o, it) as? RouteResult.Success)?.distanceM }.min()

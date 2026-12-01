@@ -35,8 +35,9 @@ class CategoriasTest {
     fun cajerosPuertasEHidratacion() {
         assertEquals(listOf(600), Categorias.filtrar(lugares, "CAJERO").map { it.idNodo })
         assertEquals(listOf(100, 101, 102, 103), Categorias.filtrar(lugares, "PUERTA").map { it.idNodo })
-        assertTrue(Categorias.filtrar(lugares, Categorias.HIDRATACION).size >= 10)
-        assertTrue(Categorias.CHIPS.any { it.first == Categorias.HIDRATACION })
+        // Hidratación retirada por ahora (ubicaciones poco precisas)
+        assertTrue(Categorias.filtrar(lugares, Categorias.HIDRATACION).isEmpty())
+        assertTrue(Categorias.CHIPS.none { it.first == Categorias.HIDRATACION })
     }
 
     @Test
