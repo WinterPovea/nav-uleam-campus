@@ -408,7 +408,7 @@ fun CampusApp(vm: CampusViewModel) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable { vm.elegirDestino(place) }
+                                        .clickable { vm.elegirDestino(place, desdeBusqueda = true) }
                                         .padding(horizontal = 14.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {

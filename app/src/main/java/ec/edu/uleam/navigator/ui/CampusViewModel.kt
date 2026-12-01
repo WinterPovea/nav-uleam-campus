@@ -201,8 +201,12 @@ class CampusViewModel(app: Application) : AndroidViewModel(app) {
         ui = ui.copy(recientes = cargarRecientes())
     }
 
-    fun elegirDestino(l: LugarEntity) {
-        if (l.categoria != "PUERTA") guardarReciente(l)
+    /**
+     * @param desdeBusqueda true solo cuando el usuario lo eligió en la lista de la búsqueda: únicamente esos
+     *   destinos van a "Recientes" (tocar un lugar en el mapa o "Zona Segura" no cuentan como búsqueda).
+     */
+    fun elegirDestino(l: LugarEntity, desdeBusqueda: Boolean = false) {
+        if (desdeBusqueda) guardarReciente(l)
         resetOffRouteTracking()
         detenerNavegacion()
         ui = ui.copy(destino = l, query = "", results = emptyList(), categoria = null, msg = null, infoMsg = null, enDestino = false)
