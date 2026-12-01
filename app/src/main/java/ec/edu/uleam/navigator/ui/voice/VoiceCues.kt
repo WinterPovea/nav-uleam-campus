@@ -7,8 +7,11 @@ import ec.edu.uleam.navigator.ui.map.RouteProgressCalc
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+/** Tipo de maniobra de un paso de la navegación. */
+enum class Maniobra { IZQUIERDA, DERECHA, IZQUIERDA_FUERTE, DERECHA_FUERTE, ESCALERAS, LLEGADA }
+
 /** Aviso de voz ligado a un punto de la ruta (se dice al acercarse a él). */
-data class VoiceCue(val nodeIndex: Int, val point: GeoPoint, val text: String)
+data class VoiceCue(val nodeIndex: Int, val point: GeoPoint, val text: String, val maniobra: Maniobra = Maniobra.DERECHA)
 
 /**
  * Planifica los avisos de voz de una ruta: giros (mismo criterio de ángulos que NavigationGuidance)
@@ -32,24 +35,24 @@ object VoiceCues {
             val stairsNext = hasStairs(cur.id, next.id)
             val stairsPrev = hasStairs(prev.id, cur.id)
             if (stairsNext && !stairsPrev) {
-                cues.add(VoiceCue(i, p, "Escaleras adelante"))
+                cues.add(VoiceCue(i, p, "Escaleras adelante", Maniobra.ESCALERAS))
                 continue
             }
             val b1 = GeoMath.bearing(prev.latitude, prev.longitude, cur.latitude, cur.longitude)
             val b2 = GeoMath.bearing(cur.latitude, cur.longitude, next.latitude, next.longitude)
             val turn = GeoMath.turnAngle(b1, b2)
             if (abs(turn) < MIN_TURN_DEG) continue
-            val text = when {
-                turn > 120 -> "Gira completamente a la derecha"
-                turn > 0 -> "Gira a la derecha"
-                turn < -120 -> "Gira completamente a la izquierda"
-                else -> "Gira a la izquierda"
+            val m = when {
+                turn > 120 -> Maniobra.DERECHA_FUERTE
+                turn > 0 -> Maniobra.DERECHA
+                turn < -120 -> Maniobra.IZQUIERDA_FUERTE
+                else -> Maniobra.IZQUIERDA
             }
-            cues.add(VoiceCue(i, p, text))
+            cues.add(VoiceCue(i, p, TurnByTurn.titulo(m), m))
         }
         // El primer tramo con escaleras también se avisa al salir.
         if (hasStairs(nodes[0].id, nodes[1].id)) {
-            cues.add(0, VoiceCue(0, GeoPoint(nodes[0].latitude, nodes[0].longitude), "Escaleras adelante"))
+            cues.add(0, VoiceCue(0, GeoPoint(nodes[0].latitude, nodes[0].longitude), "Escaleras adelante", Maniobra.ESCALERAS))
         }
         return cues
     }

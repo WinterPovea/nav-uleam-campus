@@ -26,7 +26,10 @@ import ec.edu.uleam.navigator.ui.map.GeoPoint
 import ec.edu.uleam.navigator.ui.map.OriginPicker
 import ec.edu.uleam.navigator.ui.map.EdgeShapes
 import ec.edu.uleam.navigator.ui.map.RouteProgressCalc
-import ec.edu.uleam.navigator.ui.voice.VoiceCueTracker
+import ec.edu.uleam.navigator.ui.voice.GuidanceTracker
+import ec.edu.uleam.navigator.ui.voice.Paso
+import ec.edu.uleam.navigator.ui.voice.Siguiente
+import ec.edu.uleam.navigator.ui.voice.TurnByTurn
 import ec.edu.uleam.navigator.ui.voice.VoiceCues
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -102,7 +105,10 @@ class CampusViewModel(app: Application) : AndroidViewModel(app) {
     /** Frases para la guía por voz; la Activity las dice con TextToSpeech si el usuario la tiene activada. */
     private val _voz = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val voz: SharedFlow<String> = _voz
-    private var cueTracker: VoiceCueTracker? = null
+    /** Pasos de la ruta en curso ("avanza X m y gira…"): para la tarjeta (siempre) y para la voz (si está activa). */
+    private var pasos: List<Paso> = emptyList()
+    private var pasosDe: RouteResult.Success? = null
+    private var guia: GuidanceTracker? = null
 
 
     /**
@@ -462,16 +468,48 @@ class CampusViewModel(app: Application) : AndroidViewModel(app) {
         prepararVoz(route)
     }
 
-    /** Planifica los avisos de giro/escaleras de la ruta y anuncia el inicio. */
+    /** Calcula (una vez por ruta) los pasos: giros, escaleras y llegada, medidos sobre la línea dibujada. */
+    private fun planificarPasos(): List<Paso> {
+        val r = ui.route ?: return emptyList()
+        if (r === pasosDe) return pasos
+        val graph = repo.graph ?: return emptyList()
+        val geom = routeGeometry() ?: return emptyList()
+        pasos = TurnByTurn.plan(VoiceCues.plan(r.nodeIds, graph::node, ::edgeHasStairs), geom)
+        pasosDe = r
+        guia = GuidanceTracker(pasos)
+        return pasos
+    }
+
+    /** Metros de la ruta ya recorridos por alguien en (lat, lon). */
+    private fun recorridoM(lat: Double, lon: Double): Double? {
+        val geom = routeGeometry() ?: return null
+        val prog = RouteProgressCalc.compute(geom, GeoPoint(lat, lon)) ?: return null
+        return TurnByTurn.totalM(geom) - prog.remainingM
+    }
+
+    /** Próxima maniobra para la tarjeta de navegación (se muestra con o sin guía por voz). */
+    fun pasoActual(): Siguiente? {
+        if (!ui.navigating) return null
+        val p = planificarPasos()
+        val u = userPosition ?: return null
+        return TurnByTurn.siguiente(p, recorridoM(u.lat, u.lon) ?: return null)
+    }
+
+    /** Anuncia el inicio: "Ruta a Bloque B-16 iniciada. Avanza 40 metros y gira a la derecha". */
     private fun prepararVoz(route: RouteResult.Success) {
-        val graph = repo.graph
-        cueTracker = if (graph == null) null else VoiceCueTracker(VoiceCues.plan(route.nodeIds, graph::node, ::edgeHasStairs))
+        pasosDe = null
+        planificarPasos()
         val destino = ui.destino?.let(::nombreCorto) ?: "tu destino"
-        _voz.tryEmit(VoiceCues.startText(destino, routeDistanceM() ?: route.distanceM))
+        val u = userPosition
+        val primera = guia?.update(u?.let { recorridoM(it.lat, it.lon) } ?: 0.0)
+        _voz.tryEmit(listOfNotNull("Ruta a $destino iniciada.", primera).joinToString(" "))
     }
 
     private fun avisarVoz(lat: Double, lon: Double) {
-        cueTracker?.check(GeoPoint(lat, lon))?.let { _voz.tryEmit(it.text) }
+        val recalculada = ui.route != null && ui.route !== pasosDe
+        planificarPasos()
+        val frase = guia?.update(recorridoM(lat, lon) ?: return) ?: return
+        _voz.tryEmit(if (recalculada) "Ruta recalculada. $frase" else frase)
     }
 
     /** Nombre para la voz: "Bloque B-16" en los bloques de facultad; si no, el nombre sin paréntesis. */
@@ -487,14 +525,14 @@ class CampusViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun detenerNavegacion() {
-        cueTracker = null
+        guia = null; pasosDe = null; pasos = emptyList()
         if (ui.navigating) ui = ui.copy(navigating = false)
     }
 
     /** El origen pasa a ser el destino alcanzado; la ruta se da por terminada. */
     private fun llegarAlDestino(destino: LugarEntity) {
         if (ui.navigating) _voz.tryEmit(VoiceCues.arrivalText(nombreCorto(destino)))
-        cueTracker = null
+        guia = null; pasosDe = null; pasos = emptyList()
         resetOffRouteTracking()
         ui = ui.copy(
             navigating = false,
