@@ -6,7 +6,6 @@ import ec.edu.uleam.navigator.data.LugarEntity
 object Categorias {
     /** (categoría en lugares.csv, etiqueta del chip). DEPORTE y CULTURA van juntos en "Deporte y cultura". */
     val CHIPS = listOf(
-        HIDRATACION to "Hidratación más cercana",
         "BLOQUE" to "Bloques",
         "COMIDA" to "Dónde comer",
         "CAJERO" to "Cajeros",

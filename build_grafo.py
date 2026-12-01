@@ -94,6 +94,8 @@ def _dentro(p, poly):
 
 
 def agregar_hidratacion(nodos, aristas, max_m=60.0):
+    # Desactivado por ahora (ubicaciones poco precisas): el archivo está en data/futuro/. Para activarlo,
+    # devolverlo a data/hidratacion.csv y agregar de nuevo el chip en Categorias.CHIPS.
     f = DATA / "hidratacion.csv"
     if not f.exists():
         return []

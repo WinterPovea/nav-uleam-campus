@@ -256,7 +256,8 @@ def main():
                     elif hwy in ANCHO_VIA: vias.append(["VIA", "%.1f" % ANCHO_VIA[hwy], hwy, tramo])
     else:
         vias = []   # sin líneas OSM la app dibuja los caminos a partir de las aristas del grafo
-    puntos = [r for r in viejo if r[0] in ("PARQUEO", "AGUA")]
+    # Puntos de hidratación (AGUA) retirados por ahora: ubicación poco precisa. Quedan en data/futuro/hidratacion.csv.
+    puntos = [r for r in viejo if r[0] == "PARQUEO"]
     # Escaleras que no son arista del grafo (solo dibujo), ajustadas sobre capturas del equipo
     ESCALERAS = [
         ("Infraestructura", nodos["453"], (-0.952416, -80.744401)),   # sigue la arista 453-328 hasta la vía

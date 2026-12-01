@@ -42,6 +42,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Stairs
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.ui.graphics.vector.ImageVector
+import ec.edu.uleam.navigator.ui.voice.Maniobra
+import ec.edu.uleam.navigator.ui.voice.TurnByTurn
 import androidx.compose.material.icons.filled.AltRoute
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DirectionsWalk
@@ -403,7 +408,7 @@ fun CampusApp(vm: CampusViewModel) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable { vm.elegirDestino(place) }
+                                        .clickable { vm.elegirDestino(place, desdeBusqueda = true) }
                                         .padding(horizontal = 14.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -686,21 +691,42 @@ fun CollapsibleNavigationCard(
                         Text("Empezar ruta", fontWeight = FontWeight.Bold)
                     }
                 } else {
-                    val remainingM = vm.userPosition?.let { u ->
-                        vm.routeGeometry()?.let { pts -> RouteProgressCalc.compute(pts, GeoPoint(u.lat, u.lon))?.remainingM }
-                    }
+                    // PASO A PASO: siempre visible al navegar (con o sin guía por voz)
+                    val paso = vm.pasoActual()
+                    val acento = tc(0xFF1976D2, 0xFF64B5F6)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Navegando…", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF1976D2))
-                            Text(
-                                text = remainingM?.let { "Faltan %.0f m  ·  ≈ %.1f min".format(it, it / 1.2 / 60.0) }
-                                    ?: "Esperando tu ubicación…",
-                                fontSize = 12.sp,
-                                color = Color.Gray
+                        if (paso != null) {
+                            val lejos = paso.distanciaM >= 30 && paso.maniobra != Maniobra.LLEGADA
+                            Icon(
+                                imageVector = if (lejos) Icons.Default.Straight else iconoManiobra(paso.maniobra),
+                                contentDescription = null,
+                                tint = acento,
+                                modifier = Modifier.size(34.dp)
                             )
+                            Spacer(Modifier.width(10.dp))
+                        }
+                        Column(Modifier.weight(1f)) {
+                            if (paso == null) {
+                                Text("Navegando…", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = acento)
+                                Text("Esperando tu ubicación…", fontSize = 12.sp, color = Color.Gray)
+                            } else {
+                                val lejos = paso.distanciaM >= 30 && paso.maniobra != Maniobra.LLEGADA
+                                Text(
+                                    text = if (lejos) "Avanza %.0f m".format(paso.distanciaM) else TurnByTurn.titulo(paso.maniobra),
+                                    fontWeight = FontWeight.Bold, fontSize = 16.sp, color = acento,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                                )
+                                val luego = if (lejos) "luego " + TurnByTurn.titulo(paso.maniobra).replaceFirstChar { it.lowercase() }
+                                            else if (paso.distanciaM < 10) "ahora" else "en %.0f m".format(paso.distanciaM)
+                                Text(
+                                    text = "$luego  ·  faltan %.0f m (≈ %.1f min)".format(paso.restanteM, paso.restanteM / 1.2 / 60.0),
+                                    fontSize = 12.sp, color = Color.Gray,
+                                    maxLines = 2, overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                         if (compact) {
                             // Zona Segura sigue a mano aunque la tarjeta esté compacta
@@ -945,4 +971,14 @@ private fun UleamSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
             uncheckedBorderColor = apagado
         )
     )
+}
+
+/** Ícono de la maniobra para la tarjeta de navegación paso a paso. */
+private fun iconoManiobra(m: Maniobra): ImageVector = when (m) {
+    Maniobra.IZQUIERDA -> Icons.Default.TurnLeft
+    Maniobra.DERECHA -> Icons.Default.TurnRight
+    Maniobra.IZQUIERDA_FUERTE -> Icons.Default.TurnSharpLeft
+    Maniobra.DERECHA_FUERTE -> Icons.Default.TurnSharpRight
+    Maniobra.ESCALERAS -> Icons.Default.Stairs
+    Maniobra.LLEGADA -> Icons.Default.Flag
 }
