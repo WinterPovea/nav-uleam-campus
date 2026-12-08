@@ -299,8 +299,8 @@ private fun DrawScope.drawPlazaIcon(c: Offset, k: Float) {
     val r = 6f * k
     val gold = Color(0xFFD9B84A)
     val st = Stroke(width = (1.3f * k).coerceAtLeast(2.5f), cap = StrokeCap.Round)
-    val left = Path().apply { moveTo(c.x - r, c.y - r); quadraticBezierTo(c.x - r * 0.2f, c.y, c.x, c.y + r * 0.2f) }
-    val right = Path().apply { moveTo(c.x + r, c.y - r); quadraticBezierTo(c.x + r * 0.2f, c.y, c.x, c.y + r * 0.2f) }
+    val left = Path().apply { moveTo(c.x - r, c.y - r); quadraticTo(c.x - r * 0.2f, c.y, c.x, c.y + r * 0.2f) }
+    val right = Path().apply { moveTo(c.x + r, c.y - r); quadraticTo(c.x + r * 0.2f, c.y, c.x, c.y + r * 0.2f) }
     drawPath(left, gold, style = st); drawPath(right, gold, style = st)
     drawLine(gold, Offset(c.x, c.y + r * 0.2f), Offset(c.x, c.y + r), strokeWidth = st.width, cap = StrokeCap.Round)
 }

@@ -19,7 +19,6 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -42,17 +42,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.AltRoute
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Stairs
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.ui.graphics.vector.ImageVector
 import ec.edu.uleam.navigator.ui.voice.Maniobra
 import ec.edu.uleam.navigator.ui.voice.TurnByTurn
-import androidx.compose.material.icons.filled.AltRoute
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
@@ -105,6 +105,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ec.edu.uleam.navigator.location.LocationState
 import ec.edu.uleam.navigator.routing.astar.DirectionType
@@ -228,6 +229,19 @@ fun CampusApp(vm: CampusViewModel) {
         }
     }
 
+    // Al volver de Ajustes del sistema (permisos o GPS), reanudar la ubicación en caliente
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (hasLocationPermission(context)) {
+            if (permissionDenied || locationState is LocationState.PermissionDenied) {
+                permissionDenied = false
+                permanentlyDenied = false
+                vm.refreshLocationPermissionState()
+            } else if (locationState is LocationState.ProviderDisabled) {
+                vm.refreshLocationPermissionState()
+            }
+        }
+    }
+
     // Actualizar la ubicación real en el ViewModel
     LaunchedEffect(locationState) {
         if (locationState is LocationState.PermissionDenied && hasLocationPermission(context)) {
@@ -300,7 +314,7 @@ fun CampusApp(vm: CampusViewModel) {
     // (se guarda en un estado que solo se lee al ubicar los botones: animar la tarjeta no redibuja todo el mapa)
     val cardHeightPx = remember { mutableIntStateOf(0) }
 
-    Box(Modifier.fillMaxSize().statusBarsPadding()) {
+    Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         // CAPA 1: MAPA CANVAS BASE
         CampusMap(
             nodos = vm.nodos,
@@ -432,7 +446,7 @@ fun CampusApp(vm: CampusViewModel) {
                                         )
                                     }
                                     Icon(
-                                        Icons.Default.AltRoute,
+                                        Icons.AutoMirrored.Filled.AltRoute,
                                         contentDescription = "Ir",
                                         tint = tc(0xFF1565C0, 0xFF90CAF9),
                                         modifier = Modifier.size(20.dp)
@@ -513,7 +527,7 @@ fun CampusApp(vm: CampusViewModel) {
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F)),
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                                 ) {
-                                    Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
                                     Text("Ajustes", fontSize = 12.sp)
                                 }
@@ -534,6 +548,56 @@ fun CampusApp(vm: CampusViewModel) {
                                     Spacer(Modifier.width(4.dp))
                                     Text("Reintentar", fontSize = 12.sp)
                                 }
+                            }
+                        }
+                    }
+                }
+            } else if (locationState is LocationState.ProviderDisabled) {
+                Spacer(Modifier.height(8.dp))
+                Card(
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = tc(0xFFFFF3E0, 0xFF3E2723)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFE65100))
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                "Ubicación del dispositivo desactivada",
+                                fontWeight = FontWeight.Bold,
+                                color = tc(0xFFE65100, 0xFFFFB74D),
+                                fontSize = 13.sp
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "Activa el GPS / Ubicación en tu teléfono para mostrar tu posición en el campus y trazar rutas.",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = {
+                                    runCatching {
+                                        context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE65100)),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                            ) {
+                                Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Activar ubicación", fontSize = 12.sp)
+                            }
+                            OutlinedButton(
+                                onClick = { vm.refreshLocationPermissionState() },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                            ) {
+                                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Reintentar", fontSize = 12.sp)
                             }
                         }
                     }
@@ -651,7 +715,7 @@ fun CollapsibleNavigationCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        Icons.Default.DirectionsWalk,
+                        Icons.AutoMirrored.Filled.DirectionsWalk,
                         contentDescription = null,
                         tint = Color(0xFF1976D2),
                         modifier = Modifier.size(18.dp)
@@ -768,7 +832,7 @@ fun CollapsibleNavigationCard(
                     // ESTADO DEL GPS
                     Text(
                         text = when (locationState) {
-                            is LocationState.Fix -> "GPS: Señal fija (±%.0f m)".format((locationState as LocationState.Fix).accuracyM)
+                            is LocationState.Fix -> "GPS: Señal fija (±%.0f m)".format(locationState.accuracyM)
                             is LocationState.LowAccuracy -> "GPS: Señal débil"
                             LocationState.Searching -> "GPS: Buscando satélites…"
                             LocationState.PermissionDenied -> "GPS: Sin permisos"
@@ -868,13 +932,13 @@ fun CollapsibleNavigationCard(
 @Composable
 fun InstructionRow(instruction: NavigationInstruction) {
     val icon = when (instruction.direction) {
-        DirectionType.DEPART -> Icons.Default.DirectionsWalk
+        DirectionType.DEPART -> Icons.AutoMirrored.Filled.DirectionsWalk
         DirectionType.STRAIGHT -> Icons.Default.Straight
         DirectionType.TURN_RIGHT -> Icons.Default.TurnRight
         DirectionType.TURN_LEFT -> Icons.Default.TurnLeft
         DirectionType.TURN_SHARP_RIGHT -> Icons.Default.TurnSharpRight
         DirectionType.TURN_SHARP_LEFT -> Icons.Default.TurnSharpLeft
-        DirectionType.STAIRS -> Icons.Default.AltRoute
+        DirectionType.STAIRS -> Icons.AutoMirrored.Filled.AltRoute
         DirectionType.ARRIVE -> Icons.Default.Security
     }
 

@@ -5,6 +5,8 @@ import ec.edu.uleam.navigator.routing.astar.AStarEngine
 import ec.edu.uleam.navigator.routing.astar.CampusGraph
 import ec.edu.uleam.navigator.ui.map.CampusShape
 import ec.edu.uleam.navigator.ui.map.CampusShapesParser
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.text.Normalizer
 
 /** Carga el grafo completo UNA vez en memoria y gestiona el acceso a datos del campus. */
@@ -24,7 +26,7 @@ class CampusRepository(private val ctx: Context) {
     var isLoaded: Boolean = false
         private set
 
-    suspend fun load() {
+    suspend fun load() = withContext(Dispatchers.IO) {
         val dao = AppDatabase.get(ctx).dao()
         CsvSeeder.seedIfEmpty(ctx, dao)
         nodos = dao.nodos()

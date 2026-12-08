@@ -124,7 +124,12 @@ class FusedLocationSource(
             override fun onLocationAvailability(availability: LocationAvailability) {
                 if (!availability.isLocationAvailable) {
                     filter.reset()
-                    trySend(LocationState.Searching)
+                    if (!gpsEnabled()) {
+                        trySend(LocationState.ProviderDisabled)
+                        close()
+                    } else {
+                        trySend(LocationState.Searching)
+                    }
                 }
             }
         }
@@ -147,6 +152,12 @@ class FusedLocationSource(
                 }
             }
             client.requestLocationUpdates(request, callback, Looper.getMainLooper())
+                .addOnFailureListener {
+                    if (!gpsEnabled()) {
+                        trySend(LocationState.ProviderDisabled)
+                        close()
+                    }
+                }
         } catch (e: SecurityException) {
             trySend(LocationState.PermissionDenied)
             close(e)

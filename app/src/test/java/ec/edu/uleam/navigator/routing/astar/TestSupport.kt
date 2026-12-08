@@ -27,7 +27,7 @@ fun referenceDistance(graph: CampusGraph, from: Int, to: Int, avoidStairs: Boole
     val pq = PriorityQueue<Pair<Int, Double>>(compareBy { it.second })
     pq.add(from to 0.0)
     while (pq.isNotEmpty()) {
-        val (u, d) = pq.poll()
+        val (u, d) = pq.poll() ?: break
         if (d > (dist[u] ?: Double.MAX_VALUE)) continue
         if (u == to) return d
         for (nb in graph.neighbors(u)) {
